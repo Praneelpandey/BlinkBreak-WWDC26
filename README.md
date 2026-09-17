@@ -5,7 +5,7 @@
   **An AR-powered game designed to combat digital eye strain through interactive blinking mechanics.**
 
   
-  🏆 *Winner of the Apple's Swift Student Challenge 2026* 🏆
+  🏆 *Winner of the Apple's Swift Student Challenge 2026 TOP 350 WORLDWIDE* 🏆
 
   ![Swift](https://img.shields.io/badge/Swift-5.9-F54A2A.svg?style=flat&logo=swift)
   ![ARKit](https://img.shields.io/badge/ARKit-Face_Tracking-000000.svg?style=flat&logo=apple)
