@@ -19,21 +19,17 @@ let package = Package(
             bundleIdentifier: "com.praneel.BlinkBreak",
             teamIdentifier: "AD3WWZ7HNH",
             displayVersion: "1.0",
-            bundleVersion: "1",
+            bundleVersion: "3",
             appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.pink),
             supportedDeviceFamilies: [
-                .pad,
                 .phone
             ],
             supportedInterfaceOrientations: [
-                .portrait,
-                .landscapeRight,
-                .landscapeLeft,
-                .portraitUpsideDown(.when(deviceFamilies: [.pad]))
+                .portrait
             ],
             capabilities: [
-                .camera(purposeString: "Required to track eye movements for gameplay")
+                .camera(purposeString: "BlinkBreak uses the front camera to detect your blinks, eye direction and head tilt so you can control the game. Camera images stay on your device and are never saved.")
             ]
         )
     ],

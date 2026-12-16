@@ -6,8 +6,9 @@
 final class AudioManager {
     static let shared = AudioManager()
     
-    private var audioEngine: AVAudioEngine?
-    private var playerNode: AVAudioPlayerNode?
+    private let engine = AVAudioEngine()
+    private var players: [AVAudioPlayerNode] = []
+    private var nextPlayer = 0
     private let sampleRate: Double = 44100
     private var isSetup = false
     
@@ -16,6 +17,10 @@ final class AudioManager {
     private var bgVolume: Float = 0.08
     
     private init() {}
+    
+    private func isOn(_ key: String) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    }
     
     // MARK: - Setup
     
@@ -91,11 +96,12 @@ final class AudioManager {
     func startEngineHum() {
         setup()
         stopEngineHum()
+        guard isOn("audioBGM") else { return }
         
         // Periodic low rumble pulse
         bgTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.playTone(startFreq: 55, endFreq: 50, duration: 1.8, volume: self?.bgVolume ?? 0.05, waveform: .sine)
+                self?.playTone(startFreq: 55, endFreq: 50, duration: 1.8, volume: self?.bgVolume ?? 0.05, waveform: .sine, isEffect: false)
             }
         }
         bgTimer?.fire()
@@ -112,7 +118,9 @@ final class AudioManager {
         case sine, square, noise
     }
     
-    private func playTone(startFreq: Double, endFreq: Double, duration: Double, volume: Float, waveform: Waveform) {
+    private func playTone(startFreq: Double, endFreq: Double, duration: Double, volume: Float, waveform: Waveform, isEffect: Bool = true) {
+        if isEffect && !isOn("audioSFX") { return }
+        setup()
         let sampleCount = Int(sampleRate * duration)
         guard sampleCount > 0 else { return }
         
@@ -142,25 +150,27 @@ final class AudioManager {
             phase += 2.0 * Double.pi * freq / sampleRate
         }
         
-        // Play on a new audio player each time (fire and forget)
-        nonisolated(unsafe) let sendableBuffer = buffer
-        DispatchQueue.global(qos: .userInitiated).async {
-            do {
-                let engine = AVAudioEngine()
+        // Reuse one engine. Playing on a stopped engine crashes, so after an interruption
+        // (a call, or headphones unplugged) restart it first, or skip the sound.
+        guard startEngineIfNeeded(format: format) else { return }
+        let player = players[nextPlayer]
+        nextPlayer = (nextPlayer + 1) % players.count
+        player.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        player.play()
+    }
+    
+    private func startEngineIfNeeded(format: AVAudioFormat) -> Bool {
+        if players.isEmpty {
+            for _ in 0..<12 {
                 let player = AVAudioPlayerNode()
                 engine.attach(player)
                 engine.connect(player, to: engine.mainMixerNode, format: format)
-                try engine.start()
-                player.scheduleBuffer(sendableBuffer, completionHandler: nil)
-                player.play()
-                
-                // Keep engine alive for duration
-                Thread.sleep(forTimeInterval: duration + 0.1)
-                player.stop()
-                engine.stop()
-            } catch {
-                // Silent fail — audio is non-critical
+                players.append(player)
             }
         }
+        if !engine.isRunning {
+            try? engine.start()
+        }
+        return engine.isRunning
     }
 }

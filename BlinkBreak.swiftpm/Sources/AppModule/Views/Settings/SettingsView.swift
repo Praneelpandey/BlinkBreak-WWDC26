@@ -11,10 +11,10 @@ struct SettingsView: View {
     @AppStorage("audioBGM") private var audioBGM: Bool = true
     @AppStorage("audioSFX") private var audioSFX: Bool = true
     @AppStorage("hapticFeedback") private var hapticFeedback: Bool = true
-    @AppStorage("nightmareTheme") private var nightmareTheme: Bool = false
     
     // MARK: - Local State
     @State private var showResetAlert = false
+    @State private var showPrivacyPolicy = false
     
     // MARK: - Theme
     private let neonCyan = Color(red: 0.0, green: 0.94, blue: 1.0)
@@ -156,28 +156,28 @@ struct SettingsView: View {
                                         .foregroundColor(.green)
                                         .shadow(color: .green.opacity(0.5), radius: 4)
                                     
-                                    Text("AV / HAPTIC SYSTEMS")
+                                    Text("SOUND AND HAPTICS")
                                         .font(.system(size: 13, weight: .bold, design: .monospaced))
                                         .foregroundColor(.white)
                                 }
                                 
                                 // BGM Toggle
                                 SettingsToggleRow(
-                                    label: "SYNTHWAVE BGM",
+                                    label: "ENGINE HUM",
                                     isOn: $audioBGM,
                                     tintColor: neonCyan
                                 )
                                 
                                 // SFX Toggle
                                 SettingsToggleRow(
-                                    label: "WEAPON TELEMETRY",
+                                    label: "SOUND EFFECTS",
                                     isOn: $audioSFX,
                                     tintColor: neonCyan
                                 )
                                 
                                 // Haptic Toggle
                                 SettingsToggleRow(
-                                    label: "FORCE FEEDBACK",
+                                    label: "GAME HAPTICS",
                                     isOn: $hapticFeedback,
                                     tintColor: .green
                                 )
@@ -185,38 +185,7 @@ struct SettingsView: View {
                         }
                         
                         // ═══════════════════════════════════
-                        // MODULE 4 — VISUAL OVERRIDE
-                        // ═══════════════════════════════════
-                        SettingsModuleCard {
-                            VStack(alignment: .leading, spacing: 16) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "eye.trianglebadge.exclamationmark")
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .foregroundColor(nightmareTheme ? dangerRed : .orange)
-                                        .shadow(color: (nightmareTheme ? dangerRed : .orange).opacity(0.5), radius: 4)
-                                    
-                                    Text("HUD OPTICS")
-                                        .font(.system(size: 13, weight: .bold, design: .monospaced))
-                                        .foregroundColor(.white)
-                                }
-                                
-                                Text("Engage deep-red biohazard UI for high-intensity missions.")
-                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                                    .foregroundColor(.white.opacity(0.4))
-                                    .lineSpacing(2)
-                                
-                                Toggle(isOn: $nightmareTheme) {
-                                    Text("NIGHTMARE PROTOCOL")
-                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                        .foregroundColor(.white.opacity(0.7))
-                                }
-                                .toggleStyle(SwitchToggleStyle(tint: dangerRed))
-                            }
-                        }
-                        .animation(.easeInOut(duration: 0.3), value: nightmareTheme)
-                        
-                        // ═══════════════════════════════════
-                        // MODULE 5 — DANGER ZONE
+                        // MODULE 4 — DANGER ZONE
                         // ═══════════════════════════════════
                         VStack(spacing: 0) {
                             Button(action: {
@@ -240,6 +209,14 @@ struct SettingsView: View {
                                         .stroke(dangerRed.opacity(0.4), lineWidth: 1)
                                 )
                             }
+                        }
+                        
+                        Button(action: { showPrivacyPolicy = true }) {
+                            Text("PRIVACY POLICY")
+                                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                .underline()
+                                .foregroundColor(neonCyan)
+                                .padding(.vertical, 10)
                         }
                         
                         // Bottom spacer for scroll breathing room
@@ -274,24 +251,17 @@ struct SettingsView: View {
             }
         }
         .background(Color.black.ignoresSafeArea())
+        .sheet(isPresented: $showPrivacyPolicy) {
+            PrivacyPolicyView()
+        }
         .alert("⚠️ PURGE NEURAL DATA", isPresented: $showResetAlert) {
             Button("CANCEL", role: .cancel) {}
             Button("PURGE", role: .destructive) {
-                // Reset all gamification data
-                UserDefaults.standard.removeObject(forKey: "playerLevel")
-                UserDefaults.standard.removeObject(forKey: "playerXP")
-                UserDefaults.standard.removeObject(forKey: "userStreak")
-                UserDefaults.standard.removeObject(forKey: "totalSessionsToday")
-                UserDefaults.standard.removeObject(forKey: "mission_distance_500_progress")
-                UserDefaults.standard.removeObject(forKey: "mission_kills_10_progress")
-                UserDefaults.standard.removeObject(forKey: "mission_kills_50_progress")
-                UserDefaults.standard.removeObject(forKey: "mission_survive_30_progress")
-                UserDefaults.standard.removeObject(forKey: "mission_survive_60_progress")
-                UserDefaults.standard.removeObject(forKey: "mission_distance_2000_progress")
+                DataReset.eraseAll()
                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
             }
         } message: {
-            Text("This will permanently erase your Pilot Level, XP, streak, and active Bounties. This cannot be undone.")
+            Text("This will permanently erase your level, XP, streak, missions, ships, achievements, flight history, blink reports and face scan calibration. Your pilot name and settings stay. This cannot be undone.")
         }
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import ARKit
+import AVFoundation
 import Combine
 
 /// Dedicated AR Manager for the Game Loop.
@@ -21,6 +22,9 @@ final class ARManager: NSObject, ObservableObject, ARSessionDelegate {
     
     /// True when head is tilted past threshold (triggers barrel roll)
     @Published var isHeadTilted: Bool = false
+    
+    /// True when face tracking is running. False when playing with touch controls only.
+    @Published var isTrackingActive: Bool = false
     
     // MARK: - Blink Analytics (for Mission Debrief / Eye Health Report)
     @Published var totalBlinks: Int = 0
@@ -51,8 +55,10 @@ final class ARManager: NSObject, ObservableObject, ARSessionDelegate {
     // MARK: - Session Control
     
     func startSession() {
-        guard ARFaceTrackingConfiguration.isSupported else {
-            print("ARFaceTracking is not supported on this device.")
+        // Never start the camera without permission: touch players may not have granted it.
+        guard ARFaceTrackingConfiguration.isSupported,
+              AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+            isTrackingActive = false
             return
         }
         
@@ -70,6 +76,7 @@ final class ARManager: NSObject, ObservableObject, ARSessionDelegate {
         
         let configuration = ARFaceTrackingConfiguration()
         configuration.isLightEstimationEnabled = false
+        isTrackingActive = true
         session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
     }
     

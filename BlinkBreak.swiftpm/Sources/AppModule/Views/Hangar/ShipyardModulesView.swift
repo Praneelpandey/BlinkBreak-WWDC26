@@ -13,6 +13,7 @@ struct ShipyardModulesView: View {
     @State private var previewPartIDs: [PartCategory: String] = [:]
     
     @AppStorage("equippedHull") private var equippedHullRaw: String = ShipType.dart.rawValue
+    @AppStorage("playerLevel") private var playerLevel: Int = 1
     @State private var previewHull: ShipType? = nil
     
     // Aesthetic Tokens
@@ -113,7 +114,7 @@ struct ShipyardModulesView: View {
                         if selectedCategory == .hull {
                             ForEach(ShipType.allCases) { ship in
                                 let isEquipped = ship.rawValue == equippedHullRaw
-                                let isUnlocked = ship == .dart || unlockManager.unlockedParts.contains(ship.rawValue)
+                                let isUnlocked = playerLevel >= ship.unlockLevel
                                 let isPreviewed = previewHull == ship
                                 
                                 HullRowCard(
@@ -173,6 +174,7 @@ struct ShipyardModulesView: View {
                 }
             }
         }
+        .onAppear { unlockManager.checkForUnlocks() }
         .onDisappear {
             previewPartIDs.removeAll()
             previewHull = nil
@@ -362,7 +364,7 @@ struct HullRowCard: View {
                     }
                 }
                 
-                Text(ship.tier.uppercased() + " CLASS")
+                Text(isUnlocked ? "\(ship.tier) CLASS" : "UNLOCKS AT LEVEL \(ship.unlockLevel)")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundColor(isUnlocked ? .gray : lockRed.opacity(0.8))
                     .multilineTextAlignment(.leading)

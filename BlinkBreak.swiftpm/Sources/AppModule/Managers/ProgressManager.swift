@@ -45,7 +45,7 @@ class ProgressManager: ObservableObject {
             self.achievements = [
                 Achievement(id: "iron_eyes", name: "Iron Eyes", description: "Blink 1000 times overall", isUnlocked: false, unlockDate: nil),
                 Achievement(id: "focus_master", name: "Focus Master", description: "Complete 10 perfect sessions", isUnlocked: false, unlockDate: nil),
-                Achievement(id: "no_strain", name: "No-Strain Run", description: "Complete a mission with 0 damage", isUnlocked: false, unlockDate: nil),
+                Achievement(id: "no_strain", name: "Flawless Run", description: "Complete a mission with 0 damage", isUnlocked: false, unlockDate: nil),
                 Achievement(id: "veteran", name: "Veteran", description: "Play consistently for 30 days", isUnlocked: false, unlockDate: nil)
             ]
             saveAchievements()
@@ -137,6 +137,21 @@ class ProgressManager: ObservableObject {
         }
         
         self.visionIndexScore = max(0, min(100, rawScore))
+    }
+    
+    /// Erases achievements, blink totals and saved flights.
+    func reset() {
+        UserDefaults.standard.removeObject(forKey: achievementsKey)
+        UserDefaults.standard.removeObject(forKey: galaxyKey)
+        totalBlinks = 0
+        perfectSessions = 0
+        uniqueDaysPlayed = 0
+        lastPlayedDay = ""
+        newlyUnlocked = nil
+        memoryGalaxy = []
+        loadAchievements()
+        checkDailyLogin()
+        updateVisionIndex()
     }
     
     func dismissBanner() {

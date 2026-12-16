@@ -8,15 +8,22 @@ struct GameTutorialView: View {
     
     private let neonCyan = Color(red: 0.0, green: 0.94, blue: 1.0)
     
+    @AppStorage("manualOverride") private var manualOverride: Bool = false
+    
     @State private var cardsVisible: [Bool] = [false, false, false, false]
     @State private var buttonReady = false
     
-    private let cards: [(icon: String, title: String, desc: String)] = [
-        ("eye", "LOOK TO MOVE", "Glance Up / Down to steer your ship"),
-        ("eye.trianglebadge.exclamationmark", "BLINK TO ATTACK", "Double-blink to fire your laser cannon"),
-        ("waveform.path.ecg", "STRAIN METER", "Avoid eye fatigue — take micro-breaks"),
-        ("arrow.uturn.backward", "BOSS BREAK", "Look away from screen to cool the system")
-    ]
+    private var cards: [(icon: String, title: String, desc: String)] {
+        let controls = manualOverride
+            ? [("hand.draw.fill", "DRAG TO MOVE", "Drag Up / Down to steer your ship"),
+               ("hand.tap.fill", "TAP TO ATTACK", "Tap the screen to fire your laser cannon")]
+            : [("eye", "LOOK TO MOVE", "Glance Up / Down to steer your ship"),
+               ("eye.trianglebadge.exclamationmark", "BLINK TO ATTACK", "Blink to fire your laser cannon")]
+        return controls + [
+            ("shield.fill", "WATCH YOUR SHIELDS", "Dodge or destroy obstacles to stay in flight"),
+            ("pause.circle.fill", "TAKE BREAKS", "Pause any time and look away from the screen")
+        ]
+    }
     
     var body: some View {
         ZStack {

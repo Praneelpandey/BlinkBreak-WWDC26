@@ -1,6 +1,22 @@
 import SwiftUI
 import SpriteKit
 
+/// Keeps the game's notification listeners so they can be switched off when a game ends.
+/// Without this, every game leaves a set behind and later games count XP and stats repeatedly.
+@MainActor
+final class GameObservers: ObservableObject {
+    private var tokens: [NSObjectProtocol] = []
+    
+    func add(_ name: Notification.Name, using block: @escaping @Sendable (Notification) -> Void) {
+        tokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main, using: block))
+    }
+    
+    func removeAll() {
+        tokens.forEach { NotificationCenter.default.removeObserver($0) }
+        tokens.removeAll()
+    }
+}
+
 /// The main game screen container.
 /// Integrates SpriteKit game, AR input, haptic/audio feedback, eye health tracking, and mission system.
 struct GameView: View {
@@ -8,6 +24,7 @@ struct GameView: View {
     @Binding var showHangar: Bool
     @StateObject private var arManager = ARManager()
     @StateObject private var missionManager = MissionManager()
+    @StateObject private var observers = GameObservers()
     
     // Game State
     @State private var score: Int = 0
@@ -93,13 +110,16 @@ struct GameView: View {
                                     let sceneY = geometry.size.height / 2 - screenY // Flip: screen 0=top, scene 0=center
                                     scene?.manualTargetY = sceneY
                                 }
+                                .onEnded { value in
+                                    // A touch that barely moved is a tap: fire
+                                    guard abs(value.translation.width) < 10,
+                                          abs(value.translation.height) < 10 else { return }
+                                    scene?.fireLaser()
+                                    HapticManager.shared.fireLaser()
+                                    AudioManager.shared.playLaser()
+                                    sessionShots += 1
+                                }
                         )
-                        .onTapGesture {
-                            scene?.fireLaser()
-                            HapticManager.shared.fireLaser()
-                            AudioManager.shared.playLaser()
-                            sessionShots += 1
-                        }
                         .allowsHitTesting(!isPaused && !isGameOver)
                 }
                 
@@ -286,6 +306,7 @@ struct GameView: View {
                         longestStare: arManager.longestStare,
                         totalBlinks: arManager.totalBlinks,
                         survivalTime: survivalTime,
+                        isBlinkTrackingActive: arManager.isTrackingActive,
                         onRestart: restartGame,
                         onExit: exitGame
                     )
@@ -321,7 +342,7 @@ struct GameView: View {
         .onDisappear {
             arManager.pauseSession()
             AudioManager.shared.stopEngineHum()
-            NotificationCenter.default.removeObserver(self)
+            observers.removeAll()
         }
         .onChange(of: arManager.eyeLookUp) { newValue in
             scene?.eyeLookUp = newValue
@@ -379,7 +400,8 @@ struct GameView: View {
     }
     
     private func exitGame() {
-        awardXP()
+        // A finished mission already paid out when it ended
+        if !isGameOver { awardXP() }
         AudioManager.shared.stopEngineHum()
         showGame = false
         showHangar = true
@@ -426,7 +448,8 @@ struct GameView: View {
     }
     
     private func setupGameObservers() {
-        NotificationCenter.default.addObserver(forName: .gameEnded, object: nil, queue: .main) { notif in
+        observers.removeAll()
+        observers.add(.gameEnded) { notif in
             let enemies = notif.userInfo?["enemiesDestroyed"] as? Int ?? 0
             let survival = notif.userInfo?["survivalTime"] as? Double ?? 0
             let telemetryData = notif.userInfo?["telemetry"] as? [SessionTelemetry] ?? []
@@ -444,12 +467,15 @@ struct GameView: View {
                 self.userStreak += 1
                 self.hasPlayedBefore = true
                 
-                // NEW: Send raw health telemetry to the Weekly local archive
-                HealthDataManager.shared.reportSession(
-                    blinks: arManager.totalBlinks,
-                    focusSeconds: self.survivalTime,
-                    activeBreakSeconds: 0 
-                )
+                // Add to the weekly blink report. Touch-only sessions have no blink data,
+                // so counting them would wrongly lower the blink score.
+                if arManager.isTrackingActive {
+                    HealthDataManager.shared.reportSession(
+                        blinks: arManager.totalBlinks,
+                        focusSeconds: self.survivalTime,
+                        activeBreakSeconds: 0
+                    )
+                }
                 
                 // Record per-day stats for Pilot Dossier bar charts
                 HealthDataManager.shared.recordDailySession(
@@ -489,14 +515,14 @@ struct GameView: View {
                 AudioManager.shared.playGameOver()
             }
         }
-        NotificationCenter.default.addObserver(forName: .gameScoreUpdated, object: nil, queue: .main) { notif in
+        observers.add(.gameScoreUpdated) { notif in
             let s = notif.userInfo?["score"] as? Int ?? 0
             Task { @MainActor in
                 self.score = s
                 self.missionManager.reportProgress(distance: s, kills: self.enemiesDestroyed, survivalSeconds: self.survivalTime)
             }
         }
-        NotificationCenter.default.addObserver(forName: .shieldUpdated, object: nil, queue: .main) { notif in
+        observers.add(.shieldUpdated) { notif in
             let hp = notif.userInfo?["shieldHP"] as? Int ?? 3
             let maxHP = notif.userInfo?["maxShieldHP"] as? Int ?? 3
             Task { @MainActor in
@@ -514,7 +540,7 @@ struct GameView: View {
                 }
             }
         }
-        NotificationCenter.default.addObserver(forName: .enemyDestroyed, object: nil, queue: .main) { notif in
+        observers.add(.enemyDestroyed) { notif in
             let total = notif.userInfo?["total"] as? Int ?? 0
             Task { @MainActor in
                 self.enemiesDestroyed = total
@@ -523,17 +549,17 @@ struct GameView: View {
                 AudioManager.shared.playExplosion()
             }
         }
-        NotificationCenter.default.addObserver(forName: .ghostModeActivated, object: nil, queue: .main) { _ in
+        observers.add(.ghostModeActivated) { _ in
             Task { @MainActor in
                 withAnimation(.easeOut(duration: 0.2)) { self.isGhostMode = true }
             }
         }
-        NotificationCenter.default.addObserver(forName: .ghostModeEnded, object: nil, queue: .main) { _ in
+        observers.add(.ghostModeEnded) { _ in
             Task { @MainActor in
                 withAnimation(.easeOut(duration: 0.2)) { self.isGhostMode = false }
             }
         }
-        NotificationCenter.default.addObserver(forName: .levelUp, object: nil, queue: .main) { notif in
+        observers.add(.levelUp) { notif in
             let level = notif.userInfo?["level"] as? Int ?? 1
             Task { @MainActor in
                 self.currentLevel = level
@@ -541,7 +567,7 @@ struct GameView: View {
                 AudioManager.shared.playHyperJump()
             }
         }
-        NotificationCenter.default.addObserver(forName: .comboUpdated, object: nil, queue: .main) { notif in
+        observers.add(.comboUpdated) { notif in
             let combo = notif.userInfo?["combo"] as? Int ?? 0
             let multiplier = notif.userInfo?["multiplier"] as? Int ?? 1
             Task { @MainActor in
@@ -551,7 +577,7 @@ struct GameView: View {
                 }
             }
         }
-        NotificationCenter.default.addObserver(forName: .powerUpCollected, object: nil, queue: .main) { notif in
+        observers.add(.powerUpCollected) { notif in
             let type = notif.userInfo?["type"] as? String ?? ""
             Task { @MainActor in
                 withAnimation { self.activePowerUp = type }
@@ -561,24 +587,24 @@ struct GameView: View {
                 HapticManager.shared.fireLaser()
             }
         }
-        NotificationCenter.default.addObserver(forName: .powerUpExpired, object: nil, queue: .main) { _ in
+        observers.add(.powerUpExpired) { _ in
             Task { @MainActor in
                 withAnimation { self.activePowerUp = "" }
             }
         }
-        NotificationCenter.default.addObserver(forName: .distanceFlew, object: nil, queue: .main) { notif in
+        observers.add(.distanceFlew) { notif in
             let dist = notif.userInfo?["distance"] as? Int ?? 0
             // Since distance is a rolling total per session, we find delta if needed.
             // For simple bounties, we can track total score accumulated.
             // But we'll just feed 1 every ~70 units of distance natively generated from GameScene.
             if dist % 5 == 0 { // Throttle slightly to prevent UI micro-stutters
                 Task { @MainActor in
-                    bountyManager.updateBounty(title: "FLY WITHOUT BLINKING", amount: 1)
+                    bountyManager.updateBounty(title: "SURVIVE THE FIELD", amount: 1)
                     bountyManager.updateBounty(title: "DODGE ASTEROIDS", amount: 1) // Rough proxy
                 }
             }
         }
-        NotificationCenter.default.addObserver(forName: .laserFired, object: nil, queue: .main) { _ in
+        observers.add(.laserFired) { _ in
              Task { @MainActor in
                  self.sessionShots += 1
                  bountyManager.updateBounty(title: "LASER FIRE", amount: 1)
@@ -674,7 +700,7 @@ struct TacticalPauseMenu: View {
     }
 }
 
-// MARK: - Mission Debrief (Eye Health Report Card)
+// MARK: - Mission Debrief (Blink Report Card)
 
 struct MissionDebriefView: View {
     let score: Int
@@ -685,13 +711,14 @@ struct MissionDebriefView: View {
     let longestStare: Double
     let totalBlinks: Int
     let survivalTime: Double
+    let isBlinkTrackingActive: Bool
     var onRestart: () -> Void
     var onExit: () -> Void
     
     private let neonCyan = Color(red: 0.0, green: 0.94, blue: 1.0)
     
     private var blinkHealth: String {
-        // Normal adult blink rate is 15-20 BPM
+        // Game rating based on a typical blink rate of 15-20 per minute
         if blinksPerMinute >= 15 { return "Excellent" }
         if blinksPerMinute >= 10 { return "Good" }
         if blinksPerMinute >= 5 { return "Low" }
@@ -744,12 +771,13 @@ struct MissionDebriefView: View {
                     .cornerRadius(12)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(neonCyan.opacity(0.15), lineWidth: 1))
                     
-                    // ── Eye Health Report ──
+                    // ── Blink Report (face tracking only) ──
+                    if isBlinkTrackingActive {
                     VStack(spacing: 12) {
                         HStack {
                             Image(systemName: "eye.fill")
                                 .foregroundColor(neonCyan)
-                            Text("EYE HEALTH REPORT")
+                            Text("BLINK REPORT")
                                 .font(.system(size: 9, weight: .black, design: .monospaced))
                                 .foregroundColor(neonCyan.opacity(0.6))
                                 .tracking(2)
@@ -782,7 +810,7 @@ struct MissionDebriefView: View {
                                 .fill(blinkHealthColor)
                                 .frame(width: 8, height: 8)
                                 .shadow(color: blinkHealthColor, radius: 4)
-                            Text("Blink Health: \(blinkHealth)")
+                            Text("Blink Rate: \(blinkHealth)")
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 .foregroundColor(blinkHealthColor)
                         }
@@ -802,6 +830,7 @@ struct MissionDebriefView: View {
                     .background(Color.white.opacity(0.05))
                     .cornerRadius(12)
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(blinkHealthColor.opacity(0.2), lineWidth: 1))
+                    }
                     
                     // ── Action Buttons ──
                     HStack(spacing: 20) {

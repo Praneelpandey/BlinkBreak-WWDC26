@@ -210,7 +210,7 @@ struct PilotDossierView: View {
                                 )
                                 CareerMilestoneCard(
                                     level: 30,
-                                    rewardName: "LEGENDARY",
+                                    rewardName: "GOLD SKIN",
                                     icon: "star.fill",
                                     playerLevel: playerLevel,
                                     accentColor: Color(red: 1.0, green: 0.84, blue: 0.0)

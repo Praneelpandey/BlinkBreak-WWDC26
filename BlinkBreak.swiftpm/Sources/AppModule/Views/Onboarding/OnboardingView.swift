@@ -25,7 +25,7 @@ struct OnboardingView: View {
         OnboardingData(
             title: "BLINKBREAK",
             subtitle: "SYSTEM INITIALIZATION",
-            description: "Welcome, Pilot. Your mission is to defeat digital eye strain through advanced ocular combat training.",
+            description: "Welcome, Pilot. Fly with your eyes, blink to fire, and make regular screen breaks part of your routine.",
             iconName: "eye.circle.fill"
         ),
         OnboardingData(
@@ -36,14 +36,14 @@ struct OnboardingView: View {
         ),
         OnboardingData(
             title: "20-20-20 PROTOCOL",
-            subtitle: "HEALTH SYSTEMS ONLINE",
-            description: "Every 20 minutes, scan a target 20 feet away for 20 seconds. Reinforce your vision shields.",
+            subtitle: "BREAK REMINDER",
+            description: "Every 20 minutes, look at something 20 feet away for 20 seconds.",
             iconName: "clock.arrow.2.circlepath"
         ),
         OnboardingData(
             title: "SECURE CHANNEL",
-            subtitle: "DATA ENCRYPTION ACTIVE",
-            description: "All biometric data is processed locally on your device. Your flight telemetry remains classified.",
+            subtitle: "ON-DEVICE ONLY",
+            description: "Face tracking runs on your device. Camera images are never saved, and nothing is sent to us. You can also play with touch controls.",
             iconName: "lock.shield"
         )
     ]

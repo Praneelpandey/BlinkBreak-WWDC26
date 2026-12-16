@@ -91,7 +91,9 @@ class HealthDataManager: ObservableObject {
         
         loadArchive()
         loadDailyStats()
-        validateWeekBoundary()
+        // Don't check unlocks here: UnlockManager reads HealthDataManager.shared, which is
+        // still being created, and that crashes. The Shipyard checks when it opens.
+        rollOverWeekIfNeeded()
         pruneOldDailyStats()
     }
     
@@ -99,15 +101,15 @@ class HealthDataManager: ObservableObject {
     
     /// Called directly by GameView after a session to funnel raw telemetry into the health archive.
     func reportSession(blinks: Int, focusSeconds: Double, activeBreakSeconds: Double) {
-        validateWeekBoundary()
+        rollOverWeekIfNeeded()
         
         currentWeek.totalSessions += 1
         currentWeek.totalBlinks += blinks
         currentWeek.totalFocusSeconds += focusSeconds
         currentWeek.totalBreakSeconds += activeBreakSeconds
         
-        // Strain reduction is a gamified metric. Base formula:
-        // Ideal blink rate is ~15 BPM. Every session dragging the average closer to 15 reduces strain.
+        // Shown to players as the "Blink Score". It is a game score, not a health measurement:
+        // the closer the average blink rate is to 15 per minute, the higher the score.
         // We cap it at 100%.
         let currentBPM = currentWeek.blinksPerMinute
         let optimalBPM = 15.0
@@ -131,7 +133,7 @@ class HealthDataManager: ObservableObject {
     
     /// Checks if the ongoing week has rolled over into a new 7-day period.
     /// If so, archives the current active week and spins up a fresh struct.
-    private func validateWeekBoundary() {
+    private func rollOverWeekIfNeeded() {
         let now = Date()
         let currentStart = currentWeek.weekStartDate
         
@@ -147,9 +149,6 @@ class HealthDataManager: ObservableObject {
             // Reset to empty week
             currentWeek = WeeklyStats.empty(for: now)
             saveArchive()
-            
-            // Re-check unlocks on week rollover (e.g. for "Perfect Week")
-            UnlockManager.shared.checkForUnlocks()
         }
     }
     
@@ -175,6 +174,15 @@ class HealthDataManager: ObservableObject {
         } catch {
             print("⚠️ Failed to load Neural Vision Archive (might be first launch or corrupted format): \(error)")
         }
+    }
+    
+    /// Deletes all saved weekly and daily stats from the device.
+    func reset() {
+        history = []
+        currentWeek = WeeklyStats.empty(for: Date())
+        dailyStats = []
+        try? FileManager.default.removeItem(at: archiveURL)
+        try? FileManager.default.removeItem(at: dailyURL)
     }
     
     // MARK: - Daily Stats IO

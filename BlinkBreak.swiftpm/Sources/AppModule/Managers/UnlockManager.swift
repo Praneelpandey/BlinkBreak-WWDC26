@@ -42,7 +42,7 @@ class UnlockManager: ObservableObject {
     let registry: [ShipPart] = [
         // Engines
         ShipPart(id: "eng_standard", category: .engine, name: "Ion Thruster", description: "Default reliable propulsion.", icon: "flame.fill"),
-        ShipPart(id: "eng_plasma", category: .engine, name: "Plasma Drive", description: "Burns hotter, requires a 7-day run streak.", icon: "bolt.fill"),
+        ShipPart(id: "eng_plasma", category: .engine, name: "Plasma Drive", description: "Burns hotter. Needs a streak of 7 or Level 25.", icon: "bolt.fill"),
         
         // Wings
         ShipPart(id: "wng_standard", category: .wings, name: "Aero Fins", description: "Standard aerodynamic wings.", icon: "airplane"),
@@ -99,8 +99,8 @@ class UnlockManager: ObservableObject {
         let level = UserDefaults.standard.integer(forKey: "playerLevel")
         let healthData = HealthDataManager.shared
         
-        // eng_plasma (7-day streak)
-        if streak >= 7, !unlockedParts.contains("eng_plasma") {
+        // eng_plasma (7-day streak, or the Level 25 career reward)
+        if streak >= 7 || level >= 25, !unlockedParts.contains("eng_plasma") {
             unlockedParts.insert("eng_plasma")
             newlyUnlocked = true
         }
@@ -166,6 +166,12 @@ class UnlockManager: ObservableObject {
         } else {
             applyDefaults()
         }
+    }
+    
+    /// Deletes ship unlocks and returns to the starting parts.
+    func reset() {
+        try? FileManager.default.removeItem(at: profileURL)
+        applyDefaults()
     }
     
     private func applyDefaults() {

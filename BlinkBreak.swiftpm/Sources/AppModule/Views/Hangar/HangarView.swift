@@ -40,14 +40,16 @@ struct HangarView: View {
     @State private var showAchievements: Bool = false
     
     // MARK: - Ship Customization
-    @AppStorage("selectedShipType") private var selectedShipType: String = ShipType.dart.rawValue
+    @AppStorage("equippedHull") private var selectedShipType: String = ShipType.dart.rawValue
     
     /// Resolves the persisted rawValue to a ShipType (falls back to .dart)
     private var currentShipType: ShipType {
         ShipType(rawValue: selectedShipType) ?? .dart
     }
     
-    // MARK: - Eye Health Tracking
+    @AppStorage("manualOverride") private var manualOverride: Bool = false
+    
+    // MARK: - Session Tracking
     @AppStorage("totalSessionsToday") private var sessionsToday: Int = 1
     private let dailySessionGoal: Int = 3
     @State private var ringAnimating: Bool = false
@@ -56,13 +58,19 @@ struct HangarView: View {
     @State private var isHovering = false
     
     // MARK: - Skin Selector State
-    @State private var previewColor: Color = Color(red: 0.0, green: 0.94, blue: 1.0)
+    @AppStorage("hullSkin") private var hullSkin: String = "CYAN"
+    @State private var previewSkin: String? = nil
+    
+    private var activeSkin: PlaneSkin {
+        planeSkins.first { $0.name == (previewSkin ?? hullSkin) } ?? planeSkins[0]
+    }
+    private var previewColor: Color { activeSkin.color }
     
     // MARK: - System Log State
     @State private var currentLogIndex: Int = 0
     @State private var logTimer: Timer?
     private let systemLogMessages = [
-        "Checking Biometrics...",
+        "Checking Engines...",
         "Calibrating ARKit...",
         "System Optimized",
         "Ready for Launch"
@@ -167,7 +175,7 @@ struct HangarView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
                 
-                Spacer()
+                Spacer(minLength: 0)
                 
                 // ═══════════════════════════════════════════
                 // ZONE 3 — CENTER HERO (THE SHIP)
@@ -210,8 +218,10 @@ struct HangarView: View {
                     .degrees(motion.roll * 15),
                     axis: (x: 0, y: 1, z: 0)
                 )
+                // Let the hero area shrink so the header stays on screen on smaller iPhones
+                .frame(minHeight: 100, maxHeight: 300)
                 
-                Spacer()
+                Spacer(minLength: 0)
                 
                 // ═══════════════════════════════════════════
                 // ZONE 4 — MAIN QUEST TRACKER
@@ -276,7 +286,7 @@ struct HangarView: View {
                     
                     // Hull Skin Selector
                     VStack(spacing: 8) {
-                        Text("HULL SKIN")
+                        Text(activeSkin.isLocked ? "\(activeSkin.name): UNLOCKS AT LEVEL \(activeSkin.unlockLevel)" : "HULL SKIN")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundColor(.gray)
                             .tracking(2)
@@ -285,10 +295,12 @@ struct HangarView: View {
                             ForEach(planeSkins) { skin in
                                 SkinSwatch(
                                     skin: skin,
-                                    isSelected: previewColor == skin.color,
+                                    isSelected: activeSkin.name == skin.name,
                                     onSelect: {
                                         withAnimation(.easeInOut(duration: 0.2)) {
-                                            previewColor = skin.color
+                                            // Locked skins can be previewed but are not saved
+                                            previewSkin = skin.isLocked ? skin.name : nil
+                                            if !skin.isLocked { hullSkin = skin.name }
                                         }
                                     }
                                 )
@@ -426,9 +438,13 @@ struct HangarView: View {
                      UIApplication.shared.open(url)
                  }
              }
+             Button("Play with Touch") {
+                 manualOverride = true
+                 proceedToCalibration()
+             }
              Button("Cancel", role: .cancel) {}
          } message: {
-             Text("BlinkBreak needs camera access to track your eye movements for the game controls.")
+             Text("BlinkBreak uses the camera to track your blinks and eye direction. You can also play with touch controls instead.")
          }
     }
     
@@ -456,6 +472,12 @@ struct HangarView: View {
         // Always allow in simulator for testing
         proceedToCalibration()
         #else
+        // Touch players don't need the camera, so don't ask for it
+        if manualOverride {
+            proceedToCalibration()
+            return
+        }
+        
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             proceedToCalibration()
@@ -466,12 +488,14 @@ struct HangarView: View {
                     if granted {
                         self.proceedToCalibration()
                     } else {
+                        self.isLaunching = false
                         self.showPermissionAlert = true
                     }
                 }
             }
             
         case .denied, .restricted:
+            isLaunching = false
             showPermissionAlert = true
             
         @unknown default:
@@ -512,9 +536,9 @@ struct HangarView: View {
     
     private var planeSkins: [PlaneSkin] {
         [
-            PlaneSkin(color: Color(red: 0.0, green: 0.94, blue: 1.0), name: "CYAN",    isLocked: false),
-            PlaneSkin(color: Color.pink,                               name: "MAGENTA", isLocked: true),
-            PlaneSkin(color: Color.yellow,                             name: "GOLD",    isLocked: true)
+            PlaneSkin(color: Color(red: 0.0, green: 0.94, blue: 1.0), name: "CYAN",    unlockLevel: 1,  isLocked: false),
+            PlaneSkin(color: Color.pink,                               name: "MAGENTA", unlockLevel: 3,  isLocked: playerLevel < 3),
+            PlaneSkin(color: Color.yellow,                             name: "GOLD",    unlockLevel: 30, isLocked: playerLevel < 30)
         ]
     }
 }
@@ -525,6 +549,7 @@ struct PlaneSkin: Identifiable {
     let id = UUID()
     let color: Color
     let name: String
+    let unlockLevel: Int
     let isLocked: Bool
 }
 

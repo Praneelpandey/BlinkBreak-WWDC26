@@ -135,7 +135,7 @@ struct IntroView: View {
                         .opacity(isLogoVisible ? 1.0 : 0.0)
                         .animation(.easeOut(duration: 1.0).delay(0.3), value: isLogoVisible)
                     
-                    Text("Protect Your Eyes. Play Smarter.")
+                    Text("Blink to Play. Pause to Rest.")
                         .font(.system(size: 16, weight: .medium, design: .default))
                         .foregroundColor(Color.white.opacity(0.6))
                         .tracking(1.5)

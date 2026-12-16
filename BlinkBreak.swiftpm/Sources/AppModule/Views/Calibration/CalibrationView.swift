@@ -11,6 +11,8 @@ struct CalibrationView: View {
     @Binding var showOnboarding: Bool
     @Binding var showHangar: Bool
     
+    @AppStorage("manualOverride") private var manualOverride: Bool = false
+    
     // MARK: - Local State
     @State private var selectedLighting: LightingCondition = .normal
     @State private var positioningScore: Double = 0.8
@@ -105,6 +107,7 @@ struct CalibrationView: View {
                 
                 // Footer Controls
                 VStack(spacing: 16) {
+                    #if DEBUG
                     // Debug Toggle
                     Toggle(isOn: $isDebugEnabled) {
                         Text("DEBUG MODE")
@@ -114,9 +117,11 @@ struct CalibrationView: View {
                     .toggleStyle(SwitchToggleStyle(tint: .green))
                     .frame(width: 150)
                     .padding(.bottom, 10)
+                    #endif
                     
                     actionButtons
                 }
+                .padding(.top, 16)
                 .padding(.bottom, 30)
                 .padding(.horizontal, 40)
             }
@@ -124,7 +129,11 @@ struct CalibrationView: View {
         .onAppear {
             orbitsRotating = true
             pulseOpacity = true
-            checkCameraPermission()
+            if manualOverride && !isFaceTrackingAvailable {
+                playWithTouch()
+            } else if calibrationManager.isDeviceCompatible() {
+                checkCameraPermission()
+            }
         }
         .onDisappear {
             calibrationManager.pauseSession()
@@ -136,9 +145,10 @@ struct CalibrationView: View {
                     UIApplication.shared.open(url)
                 }
             }
+            Button("Play with Touch") { playWithTouch() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("BlinkBreak needs camera access for the holographic eye scanner.")
+            Text("BlinkBreak uses the camera to track your blinks and eye direction. You can also play with touch controls instead.")
         }
         .onChange(of: isDebugEnabled) { enabled in
             calibrationManager.isDebugMode = enabled // Sync with manager
@@ -233,7 +243,7 @@ struct CalibrationView: View {
     }
     
     private var collectingGuidelinesView: some View {
-         Text("HOLD STEADY - ACQUIRING BIOMETRICS")
+         Text("HOLD STEADY - SCANNING")
              .font(.system(size: 14, weight: .bold, design: .monospaced))
              .foregroundColor(neonCyan.opacity(0.8))
              .padding()
@@ -335,6 +345,21 @@ struct CalibrationView: View {
             .disabled(!isPrimaryButtonEnabled)
             .opacity(isPrimaryButtonEnabled ? 1.0 : 0.5)
             
+            // Face tracking is optional
+            if !isCalibrated {
+                Button(action: playWithTouch) {
+                    Text("PLAY WITH TOUCH")
+                        .font(.system(size: 14, weight: .bold, design: .monospaced))
+                        .tracking(1)
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.white.opacity(0.08))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.3), lineWidth: 1))
+                }
+            }
+            
             // Secondary / Back Link
             if case .collectingBaseline = calibrationManager.calibrationState {
                 Button("ABORT SCAN") {
@@ -367,6 +392,26 @@ struct CalibrationView: View {
     }
     
     // MARK: - Helpers & Logic
+    
+    private var isCalibrated: Bool {
+        if case .completed = calibrationManager.calibrationState { return true }
+        return false
+    }
+    
+    private var isFaceTrackingAvailable: Bool {
+        calibrationManager.isDeviceCompatible()
+            && AVCaptureDevice.authorizationStatus(for: .video) == .authorized
+    }
+    
+    /// Skips the face scan and continues with touch controls.
+    private func playWithTouch() {
+        manualOverride = true
+        calibrationManager.cancelCalibration()
+        withAnimation {
+            showCalibration = false
+            showTutorial = true
+        }
+    }
     
     private var isPrimaryButtonEnabled: Bool {
         switch calibrationManager.calibrationState {

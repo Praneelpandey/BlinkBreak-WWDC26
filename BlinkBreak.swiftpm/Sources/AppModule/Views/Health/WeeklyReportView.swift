@@ -29,6 +29,12 @@ struct WeeklyReportView: View {
                         metricsGridSection
                         healthRingSection
                         trendChartSection
+                        
+                        Text("Blink Score is a game score based on your blink rate while playing. It does not measure eye strain or eye health, and it is not medical advice.")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(.white.opacity(0.6))
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 40)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -79,7 +85,7 @@ struct WeeklyReportView: View {
                 .foregroundColor(neonCyan)
                 .shadow(color: neonCyan.opacity(0.6), radius: 8)
             
-            Text("NEURAL VISION REPORT")
+            Text("WEEKLY BLINK REPORT")
                 .font(.system(size: 22, weight: .black, design: .monospaced))
                 .foregroundColor(.white)
                 .tracking(3)
@@ -146,9 +152,9 @@ struct WeeklyReportView: View {
                 color: .orange
             )
             ReportStatCard(
-                title: "BOSS BREAKS",
-                value: "\(Int(stats.totalBreakSeconds / 60))m",
-                icon: "cup.and.saucer.fill",
+                title: "BLINKS/MIN",
+                value: String(format: "%.1f", stats.blinksPerMinute),
+                icon: "gauge",
                 color: .purple
             )
         }
@@ -159,7 +165,7 @@ struct WeeklyReportView: View {
         let displayColor = reduction >= 0.5 ? neonGreen : (reduction > 0.2 ? .orange : alertRed)
         
         return VStack(spacing: 20) {
-            Text("OCULAR STRAIN REDUCTION")
+            Text("BLINK SCORE")
                 .font(.system(size: 12, weight: .black, design: .monospaced))
                 .foregroundColor(.white)
                 .tracking(2)
@@ -184,7 +190,7 @@ struct WeeklyReportView: View {
                     Text("\(Int(reduction * 100))%")
                         .font(.system(size: 36, weight: .black, design: .monospaced))
                         .foregroundColor(.white)
-                    Text("OPTIMAL")
+                    Text("THIS WEEK")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(displayColor)
                         .tracking(1)
@@ -205,7 +211,7 @@ struct WeeklyReportView: View {
             HStack {
                 Image(systemName: "chart.bar.fill")
                     .foregroundColor(.white.opacity(0.5))
-                Text("HISTORICAL STRAIN REDUCTION")
+                Text("BLINK SCORE HISTORY")
                     .font(.system(size: 10, weight: .black, design: .monospaced))
                     .foregroundColor(.white.opacity(0.5))
                     .tracking(2)
@@ -242,13 +248,13 @@ struct WeeklyReportView: View {
     
     private func summaryText(for reduction: Int) -> (String, Color) {
         if reduction >= 80 {
-            return ("Exceptional performance. Your blinking habits have dramatically minimized optical fatigue.", neonGreen)
+            return ("Outstanding flying, Pilot. You blinked often during your missions this week.", neonGreen)
         } else if reduction >= 50 {
-            return ("Solid progress. Your ocular strain decreased significantly this week.", neonCyan)
+            return ("Solid progress. You kept up a steady blink rate this week.", neonCyan)
         } else if reduction >= 20 {
-            return ("Moderate improvement. Engage in longer missions to increase blink conditioning.", .orange)
+            return ("Good start. Try blinking more often on your next mission.", .orange)
         } else {
-            return ("Critical strain levels detected. You must actively break gaze and blink frequently.", alertRed)
+            return ("Play a mission with face tracking to build your Blink Score, and remember to blink.", neonCyan)
         }
     }
 }

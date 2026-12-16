@@ -24,6 +24,17 @@ enum ShipType: String, CaseIterable, Identifiable {
         }
     }
     
+    /// Pilot level that unlocks this hull. Matches the Career Track in the Pilot Dossier.
+    var unlockLevel: Int {
+        switch self {
+        case .dart:      return 1
+        case .rocket:    return 5
+        case .fighter:   return 10
+        case .ufo:       return 15
+        case .satellite: return 20
+        }
+    }
+    
     var tier: String {
         switch self {
         case .dart:      return "STANDARD"

@@ -18,7 +18,7 @@ class BountyManager: ObservableObject {
     // The master pool of all possible missions.
     private let bountyPool: [(title: String, target: Int, icon: String)] = [
         ("PURGE GLITCHES", 50, "xmark.bin.fill"),
-        ("FLY WITHOUT BLINKING", 15, "eye.slash.fill"),
+        ("SURVIVE THE FIELD", 15, "airplane"),
         ("COMPLETE SESSIONS", 3, "flag.checkered.2.crossed"),
         ("DODGE ASTEROIDS", 20, "shield.fill"),
         ("COLLECT SHIELDS", 3, "plus.circle.fill"),

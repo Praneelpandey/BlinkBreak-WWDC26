@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Educational "Medical Archives" screen explaining the health science behind BlinkBreak.
+/// General information about screens, blinking and breaks, with sources.
 /// Uses cyberpunk glassmorphic cards with neon green/cyan medical accents.
 struct MedBayView: View {
     @Binding var isPresented: Bool
     
     private let neonGreen = Color(red: 0.0, green: 0.9, blue: 0.4)
     private let neonCyan = Color(red: 0.0, green: 0.94, blue: 1.0)
+    
+    private let sources: [(title: String, url: String)] = [
+        ("Computer Vision Syndrome (Digital Eye Strain) – EyeWiki, American Academy of Ophthalmology", "https://eyewiki.aao.org/Computer_Vision_Syndrome_(Digital_Eye_Strain)"),
+        ("Computer vision syndrome – American Optometric Association", "https://www.aoa.org/healthy-eyes/eye-and-vision-conditions/computer-vision-syndrome"),
+        ("The effects of breaks on digital eye strain: Testing the 20-20-20 rule – PubMed", "https://pubmed.ncbi.nlm.nih.gov/35963776/")
+    ]
     
     var body: some View {
         ZStack {
@@ -20,50 +26,44 @@ struct MedBayView: View {
                             .foregroundColor(neonGreen)
                             .shadow(color: neonGreen.opacity(0.8), radius: 12)
                         
-                        Text("MEDICAL ARCHIVES")
+                        Text("EYE CARE FACTS")
                             .font(.system(size: 24, weight: .black, design: .monospaced))
                             .foregroundColor(neonGreen)
                             .tracking(3)
                             .shadow(color: neonGreen.opacity(0.6), radius: 10)
                         
-                        Text("DIGITAL EYE HEALTH INTELLIGENCE")
+                        Text("SCREENS, BLINKING AND BREAKS")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundColor(.white.opacity(0.4))
                             .tracking(2)
                     }
                     .padding(.top, 40)
                     
-                    // Section 1 — The Threat
+                    // Section 1 — Blinking and screens
                     MedBayCard(
-                        icon: "eye.trianglebadge.exclamationmark",
-                        iconColor: .red,
-                        title: "KNOWN ANOMALY: The Dry Eye Glitch",
+                        icon: "eye",
+                        iconColor: neonCyan,
+                        title: "BLINKING AND SCREENS",
                         content: """
-                        When staring at screens, your blink rate drops from a healthy 15–20 blinks/min \
-                        to as low as 3–4 blinks/min. This is called **blink suppression**.
+                        A typical blink rate is around 15–20 blinks per minute. Many studies have found \
+                        that people blink less, or less completely, while using a screen, though \
+                        results vary.
                         
-                        Without regular blinking, your tear film evaporates, leaving the cornea exposed. \
-                        This causes dryness, irritation, blurred vision, and long-term strain — \
-                        collectively known as **Computer Vision Syndrome (CVS)**.
-                        
-                        Over 50% of frequent screen users experience CVS symptoms.
+                        Long screen sessions are linked to tired, dry or irritated eyes and blurred \
+                        vision. This is often called digital eye strain or computer vision syndrome.
                         """
                     )
                     
-                    // Section 2 — The Countermeasure
+                    // Section 2 — How the game uses blinking
                     MedBayCard(
                         icon: "drop.fill",
-                        iconColor: neonCyan,
-                        title: "PROTOCOL: Weaponized Blinking",
+                        iconColor: neonGreen,
+                        title: "BLINKING IN BLINKBREAK",
                         content: """
-                        Each blink spreads a fresh layer of **tear film** across your cornea — \
-                        a 3-layer shield of lipids, water, and mucin that protects, nourishes, \
-                        and lubricates your eyes.
+                        Each blink spreads a fresh layer of tears across the surface of your eye.
                         
-                        In BlinkBreak, every **double-blink fires your laser**. This trains your brain \
-                        to blink deliberately and frequently, counteracting screen-induced suppression.
-                        
-                        The game transforms a passive health habit into an **active combat mechanic**.
+                        When face tracking is on, every blink fires your laser, so blinking is part \
+                        of the game.
                         """
                     )
                     
@@ -73,17 +73,42 @@ struct MedBayView: View {
                         iconColor: .yellow,
                         title: "THE 20-20-20 RULE",
                         content: """
-                        Ophthalmologists recommend: every **20 minutes**, look at something \
-                        **20 feet away** for **20 seconds**.
+                        Every 20 minutes, look at something about 20 feet away for 20 seconds. \
+                        Eye care organizations commonly suggest this for people who use screens.
                         
-                        This relaxes the ciliary muscle inside your eye, which contracts to focus \
-                        on near objects. Sustained contraction causes **accommodative fatigue** — \
-                        the primary driver of screen headaches.
-                        
-                        BlinkBreak's **Boss Break** mechanic and **Tactical Pause** system are \
-                        designed around this principle, prompting you to rest at healthy intervals.
+                        In a small study of 29 computer users, reminders to follow the rule eased \
+                        symptoms, but the benefit did not last after the reminders stopped.
                         """
                     )
+                    
+                    // Sources and disclaimer
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("SOURCES")
+                            .font(.system(size: 13, weight: .bold, design: .monospaced))
+                            .foregroundColor(.white)
+                        
+                        ForEach(sources, id: \.url) { source in
+                            if let url = URL(string: source.url) {
+                                Link(destination: url) {
+                                    Text(source.title)
+                                        .underline()
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(neonCyan)
+                            }
+                        }
+                        
+                        Text("BlinkBreak is a game, not a medical device. It does not diagnose, treat or prevent any condition, and this information is not medical advice. If you have eye pain or ongoing symptoms, see an eye care professional.")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.white.opacity(0.7))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .background(Color.white.opacity(0.04))
+                    .cornerRadius(16)
                     
                     // Close Button
                     Button(action: {
@@ -92,7 +117,7 @@ struct MedBayView: View {
                             isPresented = false
                         }
                     }) {
-                        Text("CLOSE ARCHIVE")
+                        Text("CLOSE")
                             .font(.system(size: 16, weight: .black, design: .monospaced))
                             .tracking(2)
                             .foregroundColor(.black)

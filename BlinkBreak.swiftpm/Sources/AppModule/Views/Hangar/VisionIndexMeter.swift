@@ -19,8 +19,8 @@ struct VisionIndexMeter: View {
     private var statusText: String {
         if score >= 90 { return "OPTIMAL" }
         if score >= 70 { return "STABLE" }
-        if score >= 50 { return "FATIGUED" }
-        return "CRITICAL"
+        if score >= 50 { return "FAIR" }
+        return "LOW"
     }
     
     private var progress: Double {
